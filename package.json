@@ -1,7 +1,7 @@
 {
   "name": "slack-translation",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "dist/app.js",
   "scripts": {
     "start": "node dist/app.js",
     "dev": "nodemon --watch src --ext ts --exec ts-node src/app.ts",
@@ -15,11 +15,11 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@google-cloud/translate": "^9.2.0",
     "@slack/bolt": "^4.4.0",
     "@slack/types": "^2.16.0",
     "@slack/web-api": "^7.10.0",
     "dotenv": "^17.2.2",
+    "express": "^5.1.0",
     "openai": "^4.20.0",
     "openapi": "^1.0.1"
   },

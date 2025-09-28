@@ -1,15 +1,26 @@
-import { App } from '@slack/bolt';
+import { App, ExpressReceiver } from '@slack/bolt';
 import { TranslationService } from './translationService';
 import { Config } from './config';
 import { TranslationError } from './types';
+import { Request, Response } from 'express';
 
 Config.validate();
 
+const receiver = new ExpressReceiver({
+    signingSecret: Config.bot.slackSigningSecret,
+    processBeforeResponse: true // Cloud Functionsで重要
+  });
+
+// const app = new App({
+//   token: Config.bot.slackBotToken,
+//   signingSecret: Config.bot.slackSigningSecret,
+//   socketMode: true,
+//   appToken: Config.bot.slackAppToken
+// });
+
 const app = new App({
-  token: Config.bot.slackBotToken,
-  signingSecret: Config.bot.slackSigningSecret,
-  socketMode: true,
-  appToken: Config.bot.slackAppToken
+    token: Config.bot.slackBotToken,
+    receiver
 });
 
 const translationService = new TranslationService();
@@ -79,13 +90,19 @@ app.event('reaction_added', async ({ event, client }) => {
   }
 });
 
-(async () => {
-  try {
-    await app.start();
-    console.log('Slack翻訳Bot起動');
-    console.log(`📊 デバッグログ: ${Config.bot.enableDebugLogging ? '有効' : '無効'}`);
-  } catch (error) {
-    console.error('❌ Bot起動エラー:', error);
-    process.exit(1);
-  }
-})();
+// // ローカルでの検証用
+// (async () => {
+//   try {
+//     await app.start();
+//     console.log('Slack翻訳Bot起動');
+//     console.log(`📊 デバッグログ: ${Config.bot.enableDebugLogging ? '有効' : '無効'}`);
+//   } catch (error) {
+//     console.error('❌ Bot起動エラー:', error);
+//     process.exit(1);
+//   }
+// })();
+
+
+export const slackTranslationBot = (req: Request, res: Response) => {
+    return receiver.app(req, res);
+};  
