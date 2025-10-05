@@ -8,15 +8,9 @@ Config.validate();
 
 const receiver = new ExpressReceiver({
     signingSecret: Config.bot.slackSigningSecret,
-    processBeforeResponse: true // Cloud Functionsで重要
-  });
-
-// const app = new App({
-//   token: Config.bot.slackBotToken,
-//   signingSecret: Config.bot.slackSigningSecret,
-//   socketMode: true,
-//   appToken: Config.bot.slackAppToken
-// });
+    processBeforeResponse: true,
+    endpoints: { events: '/' },
+});
 
 const app = new App({
     token: Config.bot.slackBotToken,
@@ -25,84 +19,89 @@ const app = new App({
 
 const translationService = new TranslationService();
 
-app.event('reaction_added', async ({ event, client }) => {
-  try {
-    // :english: または :japanese: スタンプのみ処理
-    const targetLanguage = Config.languages[event.reaction];
-    if (!targetLanguage) {
-      return; // 対象外のスタンプは無視
-    }
-
-    if (Config.bot.enableDebugLogging) {
-      console.log(`翻訳スタンプ検出: :${event.reaction}: -> ${targetLanguage}`);
-    }
-
-    const result = await client.conversations.history({
-      channel: event.item.channel,
-      latest: event.item.ts,
-      limit: 1,
-      inclusive: true
+// URL検証への対応
+receiver.router.post('/', (req: Request, res: Response, next) => {
+    console.log('リクエスト受信:', {
+        method: req.method,
+        path: req.path,
+        body: req.body
     });
-
-    const originalText = result.messages?.[0]?.text;
-    if (!originalText) {
-      if (Config.bot.enableDebugLogging) {
-        console.log('翻訳対象のテキストがありません');
-      }
-      return;
+    
+    if (req.body && req.body.type === 'url_verification' && req.body.challenge) {
+        console.log('URL検証リクエスト - challenge返却:', req.body.challenge);
+        return res.status(200).send(req.body.challenge);
     }
-
-    const translationResult = await translationService.translateText({
-      text: originalText,
-      targetLanguage: targetLanguage
-    });
-
-    await client.chat.postEphemeral({
-        channel: event.item.channel,
-        user: event.user,
-        text: `\`\`\`\n${translationResult.translatedText}\n\`\`\``,
-      });
-
-    if (Config.bot.enableDebugLogging) {
-      console.log(`翻訳完了: ${translationResult.sourceLanguage} -> ${targetLanguage}`);
-      console.log(`原文: ${originalText}`);
-      console.log(`翻訳: ${translationResult.translatedText}`);
-    }
-
-  } catch (error) {
-    if (error instanceof TranslationError) {
-      console.error('翻訳エラー:', error.message);
-      
-      await client.chat.postMessage({
-        channel: event.item.channel,
-        thread_ts: event.item.ts,
-        text: `❌ 翻訳エラー: ${error.message}`
-      });
-    } else {
-      console.error('予期しないエラー:', error);
-      
-      await client.chat.postMessage({
-        channel: event.item.channel,
-        thread_ts: event.item.ts,
-        text: '❌ 翻訳中にエラーが発生しました'
-      });
-    }
-  }
+    
+    return next();
 });
 
-// // ローカルでの検証用
-// (async () => {
-//   try {
-//     await app.start();
-//     console.log('Slack翻訳Bot起動');
-//     console.log(`📊 デバッグログ: ${Config.bot.enableDebugLogging ? '有効' : '無効'}`);
-//   } catch (error) {
-//     console.error('❌ Bot起動エラー:', error);
-//     process.exit(1);
-//   }
-// })();
+// リアクション追加イベントのハンドリング
+app.event('reaction_added', async ({ event, client }) => {
+    try {
+        console.log('reaction_added イベント受信:', event);
+        
+        const targetLanguage = Config.languages[event.reaction];
+        if (!targetLanguage) {
+            console.log(`対象外のスタンプ: ${event.reaction}`);
+            return;
+        }
 
+        if (Config.bot.enableDebugLogging) {
+            console.log(`翻訳スタンプ検出: :${event.reaction}: -> ${targetLanguage}`);
+        }
 
-export const slackTranslationBot = (req: Request, res: Response) => {
-    return receiver.app(req, res);
-};  
+        const result = await client.conversations.history({
+            channel: event.item.channel,
+            latest: event.item.ts,
+            limit: 1,
+            inclusive: true
+        });
+
+        const originalText = result.messages?.[0]?.text;
+        if (!originalText) {
+            console.log('翻訳対象のテキストがありません');
+            return;
+        }
+
+        const translationResult = await translationService.translateText({
+            text: originalText,
+            targetLanguage: targetLanguage
+        });
+
+        await client.chat.postEphemeral({
+            channel: event.item.channel,
+            user: event.user,
+            text: `\`\`\`\n${translationResult.translatedText}\n\`\`\``,
+        });
+
+        console.log(`翻訳完了: ${translationResult.sourceLanguage} -> ${targetLanguage}`);
+
+    } catch (error) {
+        console.error('エラー発生:', error);
+        
+        if (error instanceof TranslationError) {
+            await client.chat.postMessage({
+                channel: event.item.channel,
+                thread_ts: event.item.ts,
+                text: `❌ 翻訳エラー: ${error.message}`
+            });
+        } else {
+            await client.chat.postMessage({
+                channel: event.item.channel,
+                thread_ts: event.item.ts,
+                text: '❌ 翻訳中にエラーが発生しました'
+            });
+        }
+    }
+});
+
+// Cloud Functions用のエクスポート
+export const slackTranslationBot = (req: Request, res: Response): void => {
+    console.log('slackTranslationBot関数が呼び出されました');
+    console.log('Request method:', req.method);
+    console.log('Request path:', req.path);
+    console.log('Request headers:', req.headers);
+    
+    // Slack Boltのハンドラーに処理を委譲
+    receiver.app(req, res);
+};

@@ -3,12 +3,10 @@
   "version": "1.0.0",
   "main": "dist/app.js",
   "scripts": {
-    "start": "node dist/app.js",
-    "dev": "nodemon --watch src --ext ts --exec ts-node src/app.ts",
     "build": "tsc",
-    "clean": "rm -rf dist",
-    "rebuild": "npm run clean && npm run build",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "watch": "tsc -w",
+    "start": "node dist/app.js",
+    "deploy": "npm run build && gcloud functions deploy slackTranslationBot --entry-point slackTranslationBot --runtime nodejs18 --trigger-http --allow-unauthenticated --source ."
   },
   "keywords": [],
   "author": "",
@@ -21,7 +19,8 @@
     "dotenv": "^17.2.2",
     "express": "^5.1.0",
     "openai": "^4.20.0",
-    "openapi": "^1.0.1"
+    "openapi": "^1.0.1",
+    "@google-cloud/functions-framework": "^3.4.0"
   },
   "devDependencies": {
     "@types/node": "^24.5.2",
