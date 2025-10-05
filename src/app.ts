@@ -8,13 +8,14 @@ Config.validate();
 
 const receiver = new ExpressReceiver({
     signingSecret: Config.bot.slackSigningSecret,
-    processBeforeResponse: true,
+    processBeforeResponse: false,
     endpoints: { events: '/' },
 });
 
 const app = new App({
     token: Config.bot.slackBotToken,
-    receiver
+    receiver,
+    processBeforeResponse: false
 });
 
 const translationService = new TranslationService();
@@ -95,7 +96,6 @@ app.event('reaction_added', async ({ event, client }) => {
     }
 });
 
-// Cloud Functions用のエクスポート
 export const slackTranslationBot = (req: Request, res: Response): void => {
     console.log('slackTranslationBot関数が呼び出されました');
     console.log('Request method:', req.method);
